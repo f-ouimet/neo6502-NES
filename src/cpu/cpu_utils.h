@@ -1,44 +1,27 @@
 #ifndef CPU_UTILS_H_
 #define CPU_UTILS_H_
 /*
- * Interface with W65C02 CPU
- *
- *  Inspired by and modified from:
- *  2018 Andre Weissflog
- * https://github.com/paulscottrobson/neo6502-firmware/blob/main/firmware/include/system/wdc65C02cpu.h
+ * Interface with the W65C02 CPU on the Neo6502 (see cpu_utils.c)
  */
-#include "mem.h"
-#include <hardware/gpio.h>
-#include <hardware/regs/intctrl.h>
-#include <pico/stdio.h>
 #include <stdbool.h>
+#include <stdint.h>
 
-#define CLK_PIN 21
-#define OE_MASK 0x700
-#define DATA_GPIO 0xFF
+// Set up the bus and control pins, then reset the CPU. Load the reset vector
+// (0xFFFC/0xFFFD) before the first cpu_clk_tick().
+void cpu_init(void);
 
-void cpu_init() {
-  // init address and data bus
-  gpio_init_mask(DATA_GPIO);
+// Hold RESB low for a few clock cycles. The CPU fetches the reset vector
+// during the following ticks.
+void cpu_reset(void);
 
-  // set all outputs to disabled by driving OE pins high
-  gpio_init_mask(OE_MASK);
-  gpio_set_dir_out_masked(OE_MASK);
-  gpio_put_masked(OE_MASK, GPIO_OUT);
-  // set clock pin
-  gpio_init(CLK_PIN);
-  gpio_set_dir(CLK_PIN, 1);
-  gpio_put(CLK_PIN, GPIO_OUT);
-  // set RW pin
-  gpio_init(RW_PIN);
-  gpio_set_dir(RW_PIN, GPIO_IN);
-}
+// One PHI2 cycle: clock low, sample address and R/W, clock high. The caller
+// then serves the bus (set_data() for reads, get_data() for writes) before
+// the next tick.
+void cpu_clk_tick(uint16_t *addr, bool *rw);
 
-// set clock low then high
-void cpu_clk_tick(uint16_t *addr, bool *rw) {
-  gpio_put(CLK_PIN, 0);
-  *addr = get_address();
-  *rw = gpio_get(RW_PIN);
-  gpio_put(CLK_PIN, 1);
-}
+// Drive the IRQB / NMIB lines (true = asserted, i.e. pin low). NMI triggers
+// on the falling edge, so release it before asserting it again.
+void cpu_set_irq(bool asserted);
+void cpu_set_nmi(bool asserted);
+
 #endif

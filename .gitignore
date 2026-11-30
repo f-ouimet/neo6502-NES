@@ -72,10 +72,8 @@ dkms.conf
 # Compiled Static libraries
 *.lai
 
-# Executables
+# Build output
 build/
-# Libraries
-lib/
 
 ### CMake ###
 CMakeLists.txt.user
